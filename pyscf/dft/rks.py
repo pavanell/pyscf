@@ -78,6 +78,13 @@ def get_veff(ks, mol=None, dm=None, dm_last=0, vhf_last=0, hermi=1):
     else:
         max_memory = ks.max_memory - lib.current_memory()[0]
         n, exc, vxc = ni.nr_rks(mol, ks.grids, ks.xc, dm, max_memory=max_memory)
+        if ks.tf:
+            n_, etf, vtf = ni.nr_rks(mol, ks.grids, ks.tf_str, dm, max_memory=max_memory)
+            coeff = 1.0 - (2.0/ks.tf_m)**(2.0/3.0)
+            exc+=coeff*etf
+            vxc+=coeff*vtf
+            ks.tf_energy = coeff*etf
+            #print ( "Pauli energy: ", coeff*etf )
         logger.debug(ks, 'nelec by numeric integration = %s', n)
         if ks.do_nlc():
             if ni.libxc.is_nlc(ks.xc):
@@ -315,6 +322,11 @@ class KohnShamDFT:
             Drop grids if their contribution to total electrons smaller than
             this cutoff value.  Default is 1e-7.
 
+        for PAC: tf-related quantities
+            tf: bool. True for entering PAC. 
+            tf_m: ma occupation number for PAC
+            tf_str: libxc string
+
     Examples:
 
     >>> mol = gto.M(atom='O 0 0 0; H 0 0 1; H 0 1 0', basis='ccpvdz', verbose=0)
@@ -343,6 +355,9 @@ class KohnShamDFT:
 ##################################################
 # don't modify the following attributes, they are not input options
         self._numint = numint.NumInt()
+        self.tf = False
+        self.tf_m = None
+        self.tf_str = None
 
     @property
     def omega(self):
